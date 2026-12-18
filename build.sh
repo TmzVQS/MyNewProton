@@ -32,8 +32,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key>           <string>MyNewProton</string>
     <key>CFBundleExecutable</key>            <string>MyNewProton</string>
     <key>CFBundleIdentifier</key>            <string>app.mynewproton</string>
-    <key>CFBundleVersion</key>               <string>1</string>
-    <key>CFBundleShortVersionString</key>    <string>0.1.0</string>
+    <key>CFBundleVersion</key>               <string>2</string>
+    <key>CFBundleShortVersionString</key>    <string>1.0.0</string>
     <key>CFBundlePackageType</key>           <string>APPL</string>
     <key>CFBundleIconFile</key>              <string>AppIcon</string>
     <key>CFBundleDevelopmentRegion</key>     <string>fr</string>
