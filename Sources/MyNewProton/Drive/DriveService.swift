@@ -161,7 +161,9 @@ final class DriveService: @unchecked Sendable {
         return DriveItem(node: node)
     }
 
-    func children(of folderId: String) async throws -> [DriveItem] {
+    /// Children of a folder; `includeTrashed` also returns those marked as trashed (the contents
+    /// of a folder sent to the trash).
+    func children(of folderId: String, includeTrashed: Bool = false) async throws -> [DriveItem] {
         guard let uid = SDKNodeUid(sdkCompatibleIdentifier: folderId) else { return [] }
         let uids = Collector<SDKNodeUid>()
         try await client.enumerateFolderChildrenNodeUids(folderUid: uid, cancellationToken: UUID()) { result in
@@ -171,7 +173,8 @@ final class DriveService: @unchecked Sendable {
             }
         }
         if let error = uids.firstError, uids.values.isEmpty { throw error }
-        return try await nodes(uids.values).filter { $0.trashed == nil }
+        let items = try await nodes(uids.values)
+        return includeTrashed ? items : items.filter { $0.trashed == nil }
     }
 
     func trashItems() async throws -> [DriveItem] {

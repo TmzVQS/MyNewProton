@@ -9,7 +9,12 @@ import Security
 /// that is read once at launch and kept in memory, that question comes once per
 /// update instead of once per secret.
 enum Keychain {
+    #if FINDER_EXTENSION
+    // The Finder extension keeps its own item (and its own session), readable by it alone.
+    private static let service = "MyNewProton Finder"
+    #else
     private static let service = "MyNewProton"
+    #endif
     private static let vaultAccount = "vault"
     private static let lock = NSLock()
     nonisolated(unsafe) private static var cache: [String: Data]?
@@ -71,7 +76,7 @@ enum Keychain {
             var add = query
             add[kSecValueData as String] = data
             add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            add[kSecAttrLabel as String] = "MyNewProton"
+            add[kSecAttrLabel as String] = service
             return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
         }
         return status == errSecSuccess
@@ -141,3 +146,4 @@ enum SecureStore {
         }
     }
 }
+

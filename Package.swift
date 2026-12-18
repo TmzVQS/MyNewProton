@@ -20,5 +20,17 @@ let package = Package(
             path: "Sources/MyNewProton",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // The Finder extension (File Provider). Core/ and Drive/ are symbolic links to the
+        // app's folders: the same code, compiled a second time for the extension.
+        .executableTarget(
+            name: "MyNewProtonFinder",
+            dependencies: [
+                "CProtonCrypto",
+                .product(name: "ProtonDriveSDK", package: "sdk-swift"),
+            ],
+            path: "Sources/MyNewProtonFinder",
+            swiftSettings: [.swiftLanguageMode(.v5), .define("FINDER_EXTENSION")],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
+        ),
     ]
 )

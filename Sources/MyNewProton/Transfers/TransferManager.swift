@@ -432,23 +432,8 @@ final class TransferManager: ObservableObject {
         return error.localizedDescription
     }
 
-    /// JPEG thumbnail (≤ 512 px, < 60 KB), made locally with Quick Look, for images, videos and PDFs.
     nonisolated static func thumbnails(for url: URL) async -> [ThumbnailData] {
-        guard let type = UTType(filenameExtension: url.pathExtension),
-              type.conforms(to: .image) || type.conforms(to: .movie) || type.conforms(to: .pdf) else { return [] }
-        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 512, height: 512), scale: 1,
-                                                   representationTypes: .thumbnail)
-        guard let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) else { return [] }
-        let image = representation.cgImage
-        let bitmap = NSBitmapImageRep(cgImage: image)
-        var quality = 0.75
-        while quality > 0.1 {
-            if let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality]), data.count < 60_000 {
-                return [ThumbnailData(type: .thumbnail, data: data)]
-            }
-            quality -= 0.15
-        }
-        return []
+        await DriveService.uploadThumbnails(for: url)
     }
 }
 

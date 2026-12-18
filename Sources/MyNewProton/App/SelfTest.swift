@@ -1,4 +1,5 @@
 import AppKit
+import FileProvider
 import CryptoKit
 import Foundation
 
@@ -24,7 +25,13 @@ enum SelfTest {
                                                       in: drive.rootFolder.id)
             testFolder = folder
             check("création de dossier", true)
-            if CommandLine.arguments.contains("sync") {
+            if CommandLine.arguments.contains("finder") {
+                // The Finder test uses its own folder, created through the Finder.
+                try? await drive.trash([folder])
+                try? await drive.deletePermanently([folder])
+                testFolder = nil
+                try await finderTest(drive: drive)
+            } else if CommandLine.arguments.contains("sync") {
                 try await syncTest(drive: drive, parent: folder, work: work)
             } else {
 
@@ -190,6 +197,118 @@ enum SelfTest {
             }
             check("synchro : conflit → les deux versions gardées", resolved == true)
         }
+    }
+
+    // MARK: Finder
+
+    /// Removes leftovers of earlier test runs (Drive and its trash), by their test-only names.
+    private static func purgeTestLeftovers(drive: DriveService) async {
+        let isTest: (DriveItem) -> Bool = { $0.name.hasPrefix("MyNewProton – test Finder") || $0.name.hasPrefix("MyNewProton – autotest") }
+        let live = ((try? await drive.children(of: drive.rootFolder.id)) ?? []).filter(isTest)
+        if !live.isEmpty { try? await drive.trash(live) }
+        let trashed = ((try? await drive.trashItems()) ?? []).filter(isTest)
+        if !trashed.isEmpty { try? await drive.deletePermanently(trashed) }
+        print("  (restes de tests purgés : \(live.count) actifs, \(trashed.count) en corbeille)")
+    }
+
+    private static func finderTest(drive: DriveService) async throws {
+        let finder = FinderIntegration.shared
+        await purgeTestLeftovers(drive: drive)
+        let fm = FileManager.default
+        // The test runs locked, so the app closed the location: open it for the test.
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        await finder.openLocation()
+        let on = await wait(seconds: 60) { () -> Bool? in
+            finder.state == .on && NSFileProviderManager(for: FinderLink.domain) != nil ? true : nil
+        }
+        check("Finder : extension prête", on == true)
+        guard on == true, let manager = NSFileProviderManager(for: FinderLink.domain) else { return }
+        let root: URL? = await withCheckedContinuation { done in
+            manager.getUserVisibleURL(for: .rootContainer) { url, _ in done.resume(returning: url) }
+        }
+        guard let root else { check("Finder : dossier visible", false); return }
+        let name = "MyNewProton – test Finder \(Int(Date().timeIntervalSince1970))"
+        let local = root.appendingPathComponent(name, isDirectory: true)
+        var remoteFolder: DriveItem?
+        defer {
+            Task { @MainActor in
+                if let remoteFolder {
+                    try? await drive.trash([remoteFolder])
+                    try? await drive.deletePermanently([remoteFolder])
+                }
+            }
+        }
+
+        try fm.createDirectory(at: local, withIntermediateDirectories: false)
+        var bytes = [UInt8](repeating: 0, count: 1_500_000)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        try Data(bytes).write(to: local.appendingPathComponent("a.bin"))
+        try Data("note\n".utf8).write(to: local.appendingPathComponent("note.txt"))
+
+        remoteFolder = await wait(seconds: 120) { () -> DriveItem? in
+            ((try? await drive.children(of: drive.rootFolder.id)) ?? []).first { $0.name == name && $0.isFolder }
+        }
+        check("Finder → Drive : dossier créé", remoteFolder != nil)
+        guard let remoteFolder else { return }
+        let uploaded = await wait(seconds: 120) { () -> Bool? in
+            let list = (try? await drive.children(of: remoteFolder.id)) ?? []
+            return list.contains { $0.name == "a.bin" && $0.size == Int64(bytes.count) } && list.contains { $0.name == "note.txt" } ? true : nil
+        }
+        check("Finder → Drive : fichiers envoyés", uploaded == true)
+
+        // Free the local copy, then read it again: it comes back from the Drive.
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        do {
+            try await manager.evictItem(identifier: NSFileProviderItemIdentifier(
+                ((try await drive.children(of: remoteFolder.id)).first { $0.name == "a.bin" })?.id ?? ""))
+        } catch {
+            check("Finder : libération de la copie locale (\(error.localizedDescription))", false)
+        }
+        let back = try? Data(contentsOf: local.appendingPathComponent("a.bin"))
+        check("Finder : relecture depuis le Drive identique", back.map { SHA256.hash(data: $0) == SHA256.hash(data: Data(bytes)) } ?? false)
+
+        try fm.moveItem(at: local.appendingPathComponent("note.txt"), to: local.appendingPathComponent("note renommée.txt"))
+        let renamed = await wait(seconds: 60) { () -> Bool? in
+            ((try? await drive.children(of: remoteFolder.id)) ?? []).contains { $0.name == "note renommée.txt" } ? true : nil
+        }
+        check("Finder → Drive : renommage", renamed == true)
+
+        let extra = fm.temporaryDirectory.appendingPathComponent("c.txt")
+        try Data("depuis le Drive\n".utf8).write(to: extra)
+        _ = try await drive.uploadFile(at: extra, name: "c.txt", to: remoteFolder.id, replacing: nil)
+        try? fm.removeItem(at: extra)
+        let arrived = await wait(seconds: 90) { () -> Bool? in
+            finder.remoteChanged()
+            return (try? String(contentsOf: local.appendingPathComponent("c.txt"), encoding: .utf8)) == "depuis le Drive\n" ? true : nil
+        }
+        check("Drive → Finder : nouveau fichier visible", arrived == true)
+
+        // Locked app: the location leaves the Finder with its local copies, then comes back.
+        await FinderIntegration.closeLocation()
+        let hidden = await wait(seconds: 30) { fm.fileExists(atPath: local.path) ? nil : true }
+        check("Verrouillage : dossier et fichiers retirés du disque", hidden == true)
+        await finder.openLocation()
+        let reopened = await wait(seconds: 90) { () -> Bool? in
+            (try? String(contentsOf: local.appendingPathComponent("c.txt"), encoding: .utf8)) == "depuis le Drive\n" ? true : nil
+        }
+        check("Déverrouillage : fichiers de nouveau accessibles", reopened == true)
+
+        try fm.removeItem(at: local.appendingPathComponent("a.bin"))
+        let trashed = await wait(seconds: 60) { () -> Bool? in
+            ((try? await drive.children(of: remoteFolder.id)) ?? []).contains { $0.name == "a.bin" } ? nil : true
+        }
+        check("Finder → Drive : suppression vers la corbeille", trashed == true)
+        if let item = ((try? await drive.trashItems()) ?? []).first(where: { $0.name == "a.bin" && $0.size == Int64(bytes.count) }) {
+            try? await drive.deletePermanently([item])
+        }
+        // As a user would: to the Drive's trash first (the folder leaves the Finder), emptied later.
+        try? await drive.trash([remoteFolder])
+        let gone = await wait(seconds: 90) { () -> Bool? in
+            finder.remoteChanged()
+            return fm.fileExists(atPath: local.path) ? nil : true
+        }
+        try? await drive.deletePermanently([remoteFolder])
+        check("Finder : dossier de test retiré", gone == true)
     }
 
     // MARK: Helpers

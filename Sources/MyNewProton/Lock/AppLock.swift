@@ -131,6 +131,7 @@ final class AppLock: ObservableObject {
         isLocked = true
         QuickLookCoordinator.shared.close()
         if settings.strict { AppModel.shared.dropKeys() }
+        FinderIntegration.shared.lockChanged(locked: true)
     }
 
     private func unlocked() {
@@ -139,6 +140,7 @@ final class AppLock: ObservableObject {
         cooldownUntil = nil
         lastActivity = Date()
         AppModel.shared.afterUnlock()
+        FinderIntegration.shared.lockChanged(locked: false)
     }
 
     /// Touch ID / Apple Watch / Mac password, through LocalAuthentication.

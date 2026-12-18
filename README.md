@@ -26,6 +26,14 @@ du Mac ou code PIN), sans aucun mouchard.
   inactivité, à la veille ou au verrouillage de l'écran. Mode strict : les clés quittent la
   mémoire et transferts et synchro se mettent en pause. Fenêtres exclues des captures d'écran.
 
+- **Finder** (réglage Général → Finder) : « MyNewProton » sous Emplacements, comme un disque.
+  Les fichiers ne sont téléchargés qu'à l'ouverture. Ce qui est créé, modifié, renommé ou
+  déplacé dans le Finder est envoyé sur le Drive. Une suppression envoie l'élément dans la
+  corbeille du Drive. L'extension (sandboxée) a sa propre session Proton, ouverte une fois par
+  le navigateur à l'activation et révoquée quand on désactive l'option ou qu'on se déconnecte.
+  Avec le verrouillage, l'emplacement est retiré du Finder et ses copies locales sont effacées
+  du disque tant que l'appli est verrouillée ou fermée.
+
 ## Vie privée et sécurité
 
 - Connexion par le navigateur (session « fork » de Proton) : le mot de passe et la 2FA ne sont
@@ -54,14 +62,16 @@ Le SDK utilisé est la variante `-rust` de `sdk-swift`, qui embarque aussi la bi
 OpenPGP de Proton : l'appli s'en sert pour déverrouiller les clés du compte, que le SDK attend
 déjà déverrouillées. Il pèse ~300 Mo dans `Vendor/` (non versionné).
 
-L'appli est signée avec le certificat local « TmzVQS Local Signing » : tant que ce certificat
-signe les mises à jour, l'accès au Trousseau accordé une fois (« Toujours autoriser ») reste valable.
+L'appli est signée avec le certificat local « TmzVQS Local Signing ». Sans compte développeur
+Apple, macOS lie l'accès au Trousseau à la version exacte : après chaque mise à jour, il le
+redemande une fois (mot de passe de session, puis « Toujours autoriser »).
 
 ## Tester
 
 ```bash
 dist/MyNewProton.app/Contents/MacOS/MyNewProton --selftest        # scénario complet
 dist/MyNewProton.app/Contents/MacOS/MyNewProton --selftest sync   # synchronisation seule
+dist/MyNewProton.app/Contents/MacOS/MyNewProton --selftest finder # extension Finder (à activer avant)
 ```
 
 L'autotest travaille sur le vrai compte connecté, dans un dossier « MyNewProton – autotest … »

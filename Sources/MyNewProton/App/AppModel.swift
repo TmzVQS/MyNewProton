@@ -89,6 +89,7 @@ final class AppModel: ObservableObject {
             startEventWatcher()
             transfers.resumeAfterLaunch()
             sync.start()
+            FinderIntegration.shared.resume()
             if SelfTest.requested, !SelfTest.started { SelfTest.started = true; Task { await SelfTest.run() } }
         } catch let error as ApiError where error.status == 401 {
             signOut(reason: "La session n'est plus valide. Reconnectez-vous.")
@@ -151,6 +152,8 @@ final class AppModel: ObservableObject {
         drive = nil
         profile = nil
         Task {
+            // The Finder location goes first: the extension revokes its own session.
+            await FinderIntegration.shared.disable()
             if hadSession { await WebSignIn.revoke() }
             await ApiClient.shared.setTokens(nil)
         }
@@ -212,6 +215,7 @@ final class AppModel: ObservableObject {
                     if hadCursor, !folders.isEmpty {
                         self.remoteChanges = (folders, self.remoteChanges.tick + 1)
                         self.sync.remoteChanged(folders: folders)
+                        FinderIntegration.shared.remoteChanged()
                     }
                     delay = 1
                 } catch {

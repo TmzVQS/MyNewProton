@@ -14,7 +14,9 @@ IDENTITY="TmzVQS Local Signing"
 
 echo "▸ Compilation ($CONFIG)…"
 swift build -c "$CONFIG" --product MyNewProton
+swift build -c "$CONFIG" --product MyNewProtonFinder
 BIN="$(swift build -c "$CONFIG" --show-bin-path)/MyNewProton"
+FINDER_BIN="$(swift build -c "$CONFIG" --show-bin-path)/MyNewProtonFinder"
 
 echo "▸ Assemblage…"
 rm -rf "$APP"
@@ -32,7 +34,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key>           <string>MyNewProton</string>
     <key>CFBundleExecutable</key>            <string>MyNewProton</string>
     <key>CFBundleIdentifier</key>            <string>app.mynewproton</string>
-    <key>CFBundleVersion</key>               <string>2</string>
+    <key>CFBundleVersion</key>               <string>4</string>
     <key>CFBundleShortVersionString</key>    <string>1.0.0</string>
     <key>CFBundlePackageType</key>           <string>APPL</string>
     <key>CFBundleIconFile</key>              <string>AppIcon</string>
@@ -46,13 +48,47 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+echo "▸ Extension Finder…"
+APPEX="$APP/Contents/PlugIns/MyNewProtonFinder.appex"
+mkdir -p "$APPEX/Contents/MacOS"
+cp "$FINDER_BIN" "$APPEX/Contents/MacOS/MyNewProtonFinder"
+strip -x "$APPEX/Contents/MacOS/MyNewProtonFinder" 2>/dev/null || true
+SHORT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+BUILDNUM="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
+cat > "$APPEX/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>                  <string>MyNewProton</string>
+    <key>CFBundleDisplayName</key>           <string>MyNewProton</string>
+    <key>CFBundleIdentifier</key>            <string>app.mynewproton.finder</string>
+    <key>CFBundleExecutable</key>            <string>MyNewProtonFinder</string>
+    <key>CFBundlePackageType</key>           <string>XPC!</string>
+    <key>CFBundleShortVersionString</key>    <string>$SHORT</string>
+    <key>CFBundleVersion</key>               <string>$BUILDNUM</string>
+    <key>LSMinimumSystemVersion</key>        <string>14.0</string>
+    <key>NSExtension</key>
+    <dict>
+        <key>NSExtensionPointIdentifier</key>                 <string>com.apple.fileprovider-nonui</string>
+        <key>NSExtensionPrincipalClass</key>                  <string>MyNewProtonFinder.FileProviderExtension</string>
+        <key>NSExtensionFileProviderSupportsEnumeration</key> <true/>
+        <key>NSExtensionFileProviderDocumentGroup</key>       <string>TmzVQS.app.mynewproton</string>
+    </dict>
+</dict>
+</plist>
+PLIST
+
 echo "▸ Signature…"
 if security find-identity -p codesigning | grep -q "$IDENTITY"; then
+    codesign --force --options runtime --timestamp=none -s "$IDENTITY" -i app.mynewproton.finder \
+        --entitlements Resources/Finder.entitlements "$APPEX"
     codesign --force --options runtime --timestamp=none -s "$IDENTITY" -i app.mynewproton "$APP"
 else
     echo "  (certificat « $IDENTITY » absent : signature ad hoc — le Trousseau redemandera l'accès)"
+    codesign --force -s - -i app.mynewproton.finder --entitlements Resources/Finder.entitlements "$APPEX"
     codesign --force -s - -i app.mynewproton "$APP"
 fi
-codesign --verify --strict "$APP"
+codesign --verify --strict --deep "$APP"
 du -sh "$APP" | sed 's/^/  /'
 echo "✓ $APP"
