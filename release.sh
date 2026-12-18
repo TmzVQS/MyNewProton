@@ -108,7 +108,7 @@ ditto -c -k --keepParent "$APP" "$ZIP"
    xattr -dr com.apple.quarantine "/Applications/$NAME.app"
    \`\`\`
 
-Après une mise à jour, macOS redemande une fois l'accès au Trousseau : saisissez le mot de passe de session et cliquez sur « Toujours autoriser ».
+Au premier lancement, macOS demande l'accès au Trousseau : saisissez le mot de passe de session et cliquez sur « Toujours autoriser ».
 
 *Application tierce, non officielle, qui n'est pas prise en charge par Proton.*
 

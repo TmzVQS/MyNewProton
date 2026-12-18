@@ -9,6 +9,7 @@ import Foundation
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
     private static var failures = 0
+    static var started = false
 
     static func run() async {
         guard let drive = AppModel.shared.drive else { finish(); return }

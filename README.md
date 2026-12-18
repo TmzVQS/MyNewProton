@@ -54,9 +54,8 @@ Le SDK utilisé est la variante `-rust` de `sdk-swift`, qui embarque aussi la bi
 OpenPGP de Proton : l'appli s'en sert pour déverrouiller les clés du compte, que le SDK attend
 déjà déverrouillées. Il pèse ~300 Mo dans `Vendor/` (non versionné).
 
-L'appli est signée avec le certificat local « TmzVQS Local Signing ». Sans compte développeur
-Apple, macOS redemande l'accès au Trousseau après chaque mise à jour : cliquez sur « Toujours
-autoriser » (une seule fois par version).
+L'appli est signée avec le certificat local « TmzVQS Local Signing » : tant que ce certificat
+signe les mises à jour, l'accès au Trousseau accordé une fois (« Toujours autoriser ») reste valable.
 
 ## Tester
 

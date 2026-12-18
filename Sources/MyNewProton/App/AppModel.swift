@@ -71,8 +71,14 @@ final class AppModel: ObservableObject {
     }
 
     /// Unlocks the keys and starts the Drive client.
+    private var isLoadingAccount = false
+
     func loadAccount() async {
+        // Unlocking during launch must not start a second load (double watchers, double sync).
+        guard !isLoadingAccount, drive == nil else { return }
         guard let stored = SessionVault.load() else { phase = .signedOut; return }
+        isLoadingAccount = true
+        defer { isLoadingAccount = false }
         phase = .loadingAccount
         do {
             let (ring, profile) = try await AccountKeyring.load(keyPassword: stored.keyPassword)
@@ -83,7 +89,7 @@ final class AppModel: ObservableObject {
             startEventWatcher()
             transfers.resumeAfterLaunch()
             sync.start()
-            if SelfTest.requested { Task { await SelfTest.run() } }
+            if SelfTest.requested, !SelfTest.started { SelfTest.started = true; Task { await SelfTest.run() } }
         } catch let error as ApiError where error.status == 401 {
             signOut(reason: "La session n'est plus valide. Reconnectez-vous.")
         } catch {
