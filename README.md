@@ -8,6 +8,14 @@ du Mac ou code PIN), sans aucun mouchard.
 > [SDK Proton Drive](https://github.com/ProtonDriveApps/sdk) publié par Proton (licence MIT), dans
 > le cadre prévu pour les projets personnels non commerciaux.
 
+![Explorateur de fichiers](docs/explorateur.png)
+
+| Verrouillage | Dans le Finder | Réglages |
+|:---:|:---:|:---:|
+| ![Écran de verrouillage](docs/verrouillage.jpg) | ![MyNewProton sous Emplacements dans le Finder](docs/finder.png) | ![Réglages, section Finder](docs/reglages.png) |
+
+<sub>Captures faites avec un dossier de démo (images générées), supprimé ensuite.</sub>
+
 ## Fonctions
 
 - **Explorateur** : Mes fichiers, Ordinateurs, Partagés, Partagés avec moi, Corbeille ; liste ou

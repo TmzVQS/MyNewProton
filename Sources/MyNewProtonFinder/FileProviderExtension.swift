@@ -26,6 +26,11 @@ actor ExtensionSession {
                 onSessionLost: {
                     SessionVault.delete()
                     Task { await ExtensionSession.shared.reset() }
+                },
+                storedTokens: {
+                    // Bypasses the in-memory copy: another process may have saved newer tokens.
+                    Keychain.retry()
+                    return SessionVault.load()?.tokens
                 })
             let (keyring, _) = try await AccountKeyring.load(keyPassword: stored.keyPassword)
             return try await DriveService.start(keyring: keyring)

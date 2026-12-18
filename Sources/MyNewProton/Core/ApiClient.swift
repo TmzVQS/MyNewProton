@@ -28,6 +28,9 @@ actor ApiClient {
     /// Called when the session is gone (refresh refused): the app signs out.
     private var onSessionLost: (@Sendable () -> Void)?
     private var onTokensChanged: (@Sendable (SessionTokens) -> Void)?
+    /// Reads the tokens saved by another process sharing the session (the Finder extension
+    /// runs in several processes): its refresh may have replaced ours.
+    private var storedTokens: (@Sendable () -> SessionTokens?)?
 
     init() {
         let config = URLSessionConfiguration.ephemeral
@@ -44,8 +47,10 @@ actor ApiClient {
 
     func configure(tokens: SessionTokens?,
                    onTokensChanged: @escaping @Sendable (SessionTokens) -> Void,
-                   onSessionLost: @escaping @Sendable () -> Void) {
+                   onSessionLost: @escaping @Sendable () -> Void,
+                   storedTokens: (@Sendable () -> SessionTokens?)? = nil) {
         self.tokens = tokens
+        self.storedTokens = storedTokens
         self.onTokensChanged = onTokensChanged
         self.onSessionLost = onSessionLost
     }
@@ -164,8 +169,18 @@ actor ApiClient {
         return result
     }
 
+    /// True when another process already renewed the session: its tokens are used.
+    private func adoptStoredTokens(replacing current: SessionTokens) -> Bool {
+        guard let stored = storedTokens?(), stored.uid == current.uid,
+              stored.refreshToken != current.refreshToken else { return false }
+        tokens = stored
+        Log.info("Session renouvelée par un autre processus")
+        return true
+    }
+
     private func performRefresh() async -> Bool {
         guard let current = tokens else { return false }
+        if adoptStoredTokens(replacing: current) { return true }
         do {
             var request = URLRequest(url: try makeURL("auth/v4/refresh"))
             request.httpMethod = "POST"
@@ -180,6 +195,7 @@ actor ApiClient {
                   let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let access = object["AccessToken"] as? String else {
                 Log.error("Rafraîchissement de session refusé (\(http.statusCode))")
+                if adoptStoredTokens(replacing: current) { return true }
                 if (400..<500).contains(http.statusCode), http.statusCode != 429 {
                     tokens = nil
                     onSessionLost?()
