@@ -47,7 +47,7 @@ import re, sys
 path, version = sys.argv[1], sys.argv[2]
 text = open(path).read()
 key = r"(<key>%s</key>\s*<string>)([^<]*)(</string>)"
-text, n = re.subn(key % "CFBundleShortVersionString", lambda m: m[1] + version + m[3], text)
+text, n = re.subn(key % "CFBundleShortVersionString", lambda m: m[1] + version + m[3], text, count=1)
 if n != 1:
     sys.exit("CFBundleShortVersionString introuvable dans build.sh")
 def build_number(m):
