@@ -6,6 +6,7 @@ struct MenuBarView: View {
     @ObservedObject var lock = AppLock.shared
     @ObservedObject var transfers: TransferManager = AppModel.shared.transfers
     @ObservedObject var sync: SyncEngine = AppModel.shared.sync
+    @ObservedObject var finder = FinderActivity.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -24,9 +25,17 @@ struct MenuBarView: View {
                     Text("\(transfers.activeCount) transfert(s) en cours").font(.caption).foregroundStyle(.secondary)
                 }
             } else {
+                if finder.isActive {
+                    let d = finder.upload.active ? finder.upload : finder.download
+                    ProgressView(value: d.fraction)
+                    Text("Finder : \(finder.upload.filesLeft + finder.download.filesLeft) fichier(s) · \(Format.size(d.bytesDone)) sur \(Format.size(d.bytesTotal))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if transfers.activeCount == 0 {
-                    Label("Aucun transfert en cours", systemImage: "checkmark.circle")
-                        .foregroundStyle(.secondary)
+                    if !finder.isActive {
+                        Label("Aucun transfert en cours", systemImage: "checkmark.circle")
+                            .foregroundStyle(.secondary)
+                    }
                 } else {
                     ProgressView(value: transfers.overallFraction)
                     HStack {

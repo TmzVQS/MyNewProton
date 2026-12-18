@@ -34,6 +34,7 @@ struct SidebarView: View {
     @Binding var selection: SidebarSection
     @ObservedObject var model = AppModel.shared
     @ObservedObject var transfers: TransferManager = AppModel.shared.transfers
+    @ObservedObject var finder = FinderActivity.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,12 +47,27 @@ struct SidebarView: View {
                     row(.trash)
                 } header: { Text("Drive") }
                 Section {
-                    row(.transfers)
-                        .badge(transfers.activeCount)
+                    row(.transfers, badge: transfers.activeCount + finder.upload.filesLeft + finder.download.filesLeft)
                     row(.sync)
                 } header: { Text("Sur ce Mac") }
             }
             .listStyle(.sidebar)
+
+            if transfers.activeCount == 0, finder.isActive {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Image(systemName: "arrow.up.arrow.down.circle.fill").foregroundStyle(Theme.accent)
+                        Text("Finder : \(finder.upload.filesLeft + finder.download.filesLeft) fichier(s)")
+                            .font(.caption.weight(.medium))
+                        Spacer()
+                    }
+                    ProgressView(value: finder.upload.active ? finder.upload.fraction : finder.download.fraction)
+                        .progressViewStyle(.linear)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .contentShape(Rectangle())
+                .onTapGesture { selection = .transfers }
+            }
 
             if transfers.activeCount > 0 {
                 VStack(alignment: .leading, spacing: 4) {
@@ -77,8 +93,9 @@ struct SidebarView: View {
         }
     }
 
-    private func row(_ item: SidebarSection) -> some View {
-        Label(item.title, systemImage: item.symbol).tag(item)
+    /// The badge goes before the tag: put after it, it wraps the row and the row can no longer be selected.
+    private func row(_ item: SidebarSection, badge: Int = 0) -> some View {
+        Label(item.title, systemImage: item.symbol).badge(badge).tag(item)
     }
 }
 

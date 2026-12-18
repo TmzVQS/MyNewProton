@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TransfersView: View {
     @ObservedObject var transfers: TransferManager
+    @ObservedObject var finder = FinderActivity.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,8 +22,12 @@ struct TransfersView: View {
             }
             .padding(.horizontal, 16).frame(height: 52)
             Divider()
+            if finder.isActive {
+                FinderActivityBox(finder: finder)
+                Divider()
+            }
             if transfers.transfers.isEmpty {
-                ContentUnavailableView("Aucun transfert", systemImage: "arrow.up.arrow.down",
+                ContentUnavailableView(finder.isActive ? "Aucun transfert depuis l'appli" : "Aucun transfert", systemImage: "arrow.up.arrow.down",
                                        description: Text("Les téléversements et téléchargements apparaissent ici. Ils continuent même fenêtre fermée : l'icône de la barre des menus montre leur avancée."))
             } else {
                 List {
@@ -46,6 +51,39 @@ struct TransfersView: View {
         if active == 0 { return "Tout est terminé" }
         if transfers.paused { return "\(active) en pause" }
         return "\(active) en cours" + (transfers.speed > 0 ? " · \(Format.rate(transfers.speed))" : "")
+    }
+}
+
+/// Copies made in the Finder location: sent by the extension, counted by macOS as a whole.
+struct FinderActivityBox: View {
+    @ObservedObject var finder: FinderActivity
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Depuis le Finder", systemImage: "externaldrive.badge.icloud").font(.subheadline.weight(.semibold))
+            if finder.upload.active { line(finder.upload, upload: true) }
+            if finder.download.active { line(finder.download, upload: false) }
+            Text("Ces fichiers sont envoyés par l'emplacement MyNewProton du Finder. Ils continuent tant que le Mac est allumé, même appli fermée.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func line(_ d: FinderActivity.Direction, upload: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Image(systemName: upload ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                    .foregroundStyle(.white, upload ? Theme.accent : .green)
+                Text(upload ? "Envoi vers le Drive" : "Téléchargement")
+                Spacer()
+                Text(d.filesTotal > 0 ? "\(d.filesLeft) fichier(s) restant(s) sur \(d.filesTotal)" : "\(d.filesLeft) fichier(s) restant(s)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ProgressView(value: d.fraction).progressViewStyle(.linear)
+            Text("\(Format.size(d.bytesDone)) sur \(Format.size(d.bytesTotal)) · \(Int(d.fraction * 100)) %")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
     }
 }
 
